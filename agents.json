@@ -1,0 +1,29 @@
+{
+  "name": "kvbreak",
+  "version": "0.1.0",
+  "schemaVersion": "1.0.0",
+  "skill": "SKILL.md",
+  "entrypoint": "dist/cli.js",
+  "node": ">=22.13.0",
+  "providers": ["anthropic", "openai", "gemini"],
+  "offline": true,
+  "telemetry": false,
+  "defaultContextCharacters": 0,
+  "commands": {
+    "discover": ["--help", "--json"],
+    "diff": ["diff", "<prev.json>", "<next.json>", "--format", "json"],
+    "scan": ["scan", "<log.jsonl>", "--format", "json"],
+    "explain": ["explain", "<RULE-ID>"],
+    "checkData": ["check-data", "--max-age-days", "60"],
+    "demo": ["demo", "--format", "json"]
+  },
+  "exitCodes": {
+    "0": "below threshold or successful utility command",
+    "1": "finding at threshold or stale data",
+    "2": "invalid arguments, input or I/O"
+  },
+  "evidence": {
+    "observed": "provider response usage only",
+    "estimated": "static projection, token counts and USD"
+  }
+}

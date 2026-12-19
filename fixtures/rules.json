@@ -1,0 +1,70 @@
+{
+  "KV-KEY-ORDER": [
+    {"model":"gpt-4.1","tools":[{"parameters":{"type":"object","required":[]}}],"input":"A"},
+    {"model":"gpt-4.1","tools":[{"parameters":{"required":[],"type":"object"}}],"input":"A"}
+  ],
+  "KV-VOLATILE-TIMESTAMP": [
+    {"model":"claude-sonnet-4-6","system":"Today 2026-12-18T00:00:00Z","messages":[]},
+    {"model":"claude-sonnet-4-6","system":"Today 2026-12-19T00:00:00Z","messages":[]}
+  ],
+  "KV-VOLATILE-ID": [
+    {"model":"gemini-3.8-flash","system_instruction":"trace_id:abcf1234","input":"A"},
+    {"model":"gemini-3.8-flash","system_instruction":"trace_id:abcf5678","input":"A"}
+  ],
+  "KV-TOOL-REORDER": [
+    {"model":"claude-opus-4-7","tools":[{"name":"a"},{"name":"b"}],"messages":[]},
+    {"model":"claude-opus-4-7","tools":[{"name":"b"},{"name":"a"}],"messages":[]}
+  ],
+  "KV-TOOL-MUTATION": [
+    {"model":"gpt-4.1","tools":[{"function":{"description":"v1"}}],"messages":[]},
+    {"model":"gpt-4.1","tools":[{"function":{"description":"v2"}}],"messages":[]}
+  ],
+  "KV-SYSTEM-EDIT": [
+    {"model":"gpt-4.1","messages":[{"role":"system","content":"north"}]},
+    {"model":"gpt-4.1","messages":[{"role":"system","content":"south"}]}
+  ],
+  "KV-MEDIA-CHANGE": [
+    {"model":"gemini-2.5-pro","contents":[{"parts":[{"inlineData":{"data":"YQ=="}}]}]},
+    {"model":"gemini-2.5-pro","contents":[{"parts":[{"inlineData":{"data":"Yg=="}}]}]}
+  ],
+  "KV-PREFIX-INSERTION": [
+    {"model":"claude-sonnet-4-6","messages":[{"content":"a"},{"content":"b"}]},
+    {"model":"claude-sonnet-4-6","messages":[{"content":"a"},{"content":"x"},{"content":"b"}]}
+  ],
+  "KV-MODEL-SWITCH": [
+    {"model":"gemini-2.5-flash","contents":[]},
+    {"model":"gemini-4-neon","contents":[]}
+  ],
+  "KV-PARAM-INVALIDATE": [
+    {"model":"claude-sonnet-4-6","thinking":{"type":"disabled"},"messages":[]},
+    {"model":"claude-sonnet-4-6","thinking":{"type":"adaptive"},"messages":[]}
+  ],
+  "KV-ANTH-MAX-BREAKPOINTS": [
+    {"model":"claude-sonnet-4-6","messages":[]},
+    {"model":"claude-sonnet-4-6","tools":[{"cache_control":{"type":"ephemeral"}}],"system":[{"cache_control":{"type":"ephemeral"}}],"messages":[{"content":[{"cache_control":{"type":"ephemeral"}},{"cache_control":{"type":"ephemeral"}}]}],"cache_control":{"type":"ephemeral"}}
+  ],
+  "KV-ANTH-TTL-ORDER": [
+    {"system":[],"messages":[]},
+    {"system":[{"cache_control":{"type":"ephemeral"}}],"messages":[],"cache_control":{"type":"ephemeral","ttl":"1h"}}
+  ],
+  "KV-ANTH-LOOKBACK": [
+    {"system":[],"messages":[]},
+    {"system":[{"cache_control":{"type":"ephemeral"}}],"messages":[{"content":[{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{"cache_control":{"type":"ephemeral"}}]}]}
+  ],
+  "KV-MIN-PREFIX-FLOOR": [
+    {"model":"gpt-4.1","input":"short"},
+    {"model":"gpt-4.1","input":"short"}
+  ],
+  "KV-CACHE-KEY-DRIFT": [
+    {"model":"gpt-4.1","input":"a","prompt_cache_key":"A"},
+    {"model":"gpt-4.1","input":"a","prompt_cache_key":"B"}
+  ],
+  "KV-GEM-TAIL-REPROCESS": [
+    {"model":"gemini-4-neon","input":[{"role":"user","content":"a"}]},
+    {"model":"gemini-4-neon","input":[{"role":"user","content":"a"},{"role":"model","content":"b"},{"role":"user","content":"c"}]}
+  ],
+  "KV-OBSERVED-DROP": [
+    {"request":{"model":"gpt-4.1","input":"a"},"response":{"usage":{"input_tokens_details":{"cached_tokens":2048},"input_tokens":3000}}},
+    {"request":{"model":"gpt-4.1","input":"a"},"response":{"usage":{"input_tokens_details":{"cached_tokens":0},"input_tokens":3000}}}
+  ]
+}
