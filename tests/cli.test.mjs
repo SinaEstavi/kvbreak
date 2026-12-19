@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { performance } from 'node:perf_hooks';
 import { diffRequests, RULES, PROVIDER_SPECS, PRICE_TABLE, SCHEMA_VERSION } from 'kvbreak';
@@ -21,10 +22,41 @@ test('public API version, help and offline explain', () => {
   for (const id of Object.keys(RULES)) {
     const result = cli('explain', id);
     assert.equal(result.status, 0);
-    assert.ok(result.stdout.includes(RULES[id].sourceUrl));
+    for (const [provider, url] of Object.entries(RULES[id].sources)) {
+      assert.equal(url, PROVIDER_SPECS[provider].sourceUrl);
+      assert.ok(result.stdout.includes(provider + '  '));
+      assert.ok(result.stdout.includes(url));
+    }
     assert.ok(result.stdout.includes(RULES[id].explain));
   }
 });
+
+test('explain distinguishes provider-specific rules and severities', () => {
+  const keyOrder = cli('explain', 'KV-KEY-ORDER').stdout;
+  assert.ok(keyOrder.includes(PROVIDER_SPECS.anthropic.sourceUrl));
+  const param = cli('explain', 'KV-PARAM-INVALIDATE').stdout;
+  assert.match(param, /anthropic  break  https:/);
+  assert.match(param, /openai  warn  https:/);
+  assert.ok(!param.includes(PROVIDER_SPECS.gemini.sourceUrl));
+  assert.deepEqual(Object.keys(RULES['KV-CACHE-KEY-DRIFT'].sources).sort(), ['gemini', 'openai']);
+});
+
+for (const api of ['responses', 'interactions', 'generate-content']) {
+  test(api + ' scans three server-held turns without charging for hidden history', () => {
+    const result = cli('scan', 'fixtures/stateful-' + api + '.jsonl', '--format', 'json');
+    assert.equal(result.status, 0);
+    const { records, summary } = JSON.parse(result.stdout);
+    assert.equal(records.length, 3);
+    assert.equal(summary.comparisons, 2);
+    assert.equal(summary.estimated.pricedComparisons, 0);
+    assert.equal(summary.estimated.lostReadUsd, null);
+    for (const record of records) {
+      assert.equal(record.estimated.lostReadTokens, null);
+      assert.equal(record.estimated.lostReadUsd, null);
+      if (record.line > 1) assert.deepEqual(record.findings, []);
+    }
+  });
+}
 
 test('diff exits and deterministic JSON, demo is advisory and under two seconds', () => {
   const start = performance.now();
@@ -63,26 +95,43 @@ test('argument validation and IO failures use exit 2', () => {
     assert.equal(cli(...argv).status, 2, argv.join(' '));
 });
 
+test('CLI rejects named pipes without waiting for a writer', { skip: process.platform === 'win32' }, t => {
+  const pipe = tmp(t)('placeholder', '') + '.fifo';
+  execFileSync('mkfifo', [pipe]);
+  assert.equal(cli('diff', pipe, a).status, 2);
+  assert.equal(cli('diff', a, b, '--prices', pipe).status, 2);
+  assert.equal(cli('scan', pipe).status, 2);
+});
+
+test('published tables are frozen down to rows, sources, tiers and patterns', () => {
+  function check(value) {
+    if (!value || typeof value !== 'object') return;
+    assert.ok(Object.isFrozen(value));
+    Object.values(value).forEach(check);
+  }
+  [RULES, PRICE_TABLE, PROVIDER_SPECS].forEach(check);
+});
+
 test('every bundled row has a primary source, UTC freshness is inclusive', () => {
-  for (const row of [...Object.values(PROVIDER_SPECS), ...PRICE_TABLE]) {
-    assert.equal(row.asOf, '2026-12-19');
+  const rows = [...Object.values(PROVIDER_SPECS), ...PRICE_TABLE];
+  for (const row of rows) {
+    assert.match(row.asOf, /^\d{4}-\d{2}-\d{2}$/);
     assert.match(
       row.sourceUrl,
       /^https:\/\/(platform\.claude\.com|developers\.openai\.com|openai\.com|ai\.google\.dev)\//,
     );
   }
-  const at = new Date('2026-12-19T23:59:59Z');
-  assert.ok(checkData(0, at));
-  assert.ok(checkData(60, new Date('2027-02-17')));
-  assert.ok(!checkData(60, new Date('2027-02-18')));
-  assert.ok(!checkData(60, new Date('2026-12-18')));
-  const url = PRICE_TABLE[0].sourceUrl;
-  try {
-    PRICE_TABLE[0].sourceUrl = 'https://openai.com.invalid/pricing';
-    assert.ok(!checkData(60, at));
-  } finally {
-    PRICE_TABLE[0].sourceUrl = url;
-  }
+  const dates = rows.map(row => Date.parse(row.asOf));
+  const oldest = Math.min(...dates);
+  const days = Math.max(60, (Math.max(...dates) - oldest) / 86_400_000);
+  const expiry = oldest + (days + 1) * 86_400_000;
+  const lastDay = new Date(expiry - 1);
+  assert.ok(checkData(days, lastDay));
+  assert.ok(!checkData(days, new Date(expiry)));
+  assert.ok(!checkData(days, new Date(oldest - 1)));
+  const prices = structuredClone(PRICE_TABLE);
+  prices[0].sourceUrl = 'https://openai.com.invalid/pricing';
+  assert.ok(!checkData(days, lastDay, prices));
 });
 
 test('custom prices replace bundled rows in diff and scan, invalid prices fail closed', t => {

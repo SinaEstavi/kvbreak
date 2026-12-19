@@ -37,6 +37,7 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
+    "./package.json": "./package.json",
     "./canonical": {
       "types": "./dist/canonical.d.ts",
       "import": "./dist/canonical.js"
@@ -58,7 +59,7 @@
     "test": "npm run build && node --test tests/*.test.mjs",
     "check-data": "npm run build && node dist/cli.js check-data --max-age-days 60",
     "demo": "npm run build && node dist/cli.js demo",
-    "prepublishOnly": "npm run typecheck && npm test"
+    "prepublishOnly": "npm run typecheck && npm test && npm run check-data"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",

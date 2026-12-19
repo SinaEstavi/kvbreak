@@ -16,6 +16,7 @@ export const PROVIDER_SPECS = {
     sourceUrl: 'https://platform.claude.com/docs/en/build-with-claude/prompt-caching',
     tiers: ['tools', 'system', 'messages'],
     parameters: ['tool_choice', 'thinking'],
+    routing: [],
     references: [],
     maxBreakpoints: 4,
     lookback: 20,
@@ -34,7 +35,8 @@ export const PROVIDER_SPECS = {
     chat: ['tools', 'system', 'messages'],
     responses: ['tools', 'instructions', 'input'],
     parameters: ['tool_choice'],
-    references: ['prompt_cache_key', 'prompt_cache_retention'],
+    routing: ['prompt_cache_key', 'prompt_cache_retention'],
+    references: ['previous_response_id', 'conversation'],
     floor: 1024,
     increment: 128,
   },
@@ -44,6 +46,7 @@ export const PROVIDER_SPECS = {
     interactions: ['tools', 'system_instruction', 'input'],
     generateContent: ['tools', 'systemInstruction', 'contents'],
     parameters: [],
+    routing: [],
     references: ['cachedContent', 'previous_interaction_id'],
     floors: { current: 4096, legacy: 2048 },
     tail: 2050,
@@ -51,7 +54,7 @@ export const PROVIDER_SPECS = {
 } as const;
 
 export function gemini4(model: string): boolean {
-  return /^(?:models\/)?gemini-(?:4\b|helium\b)/i.test(model);
+  return /^(?:models\/)?gemini-4-(?:carbon|argon|neon|hydrogen)$/i.test(model);
 }
 
 export function minimum(provider: Provider, model: string): number | null {
@@ -61,6 +64,8 @@ export function minimum(provider: Provider, model: string): number | null {
     const id = model.toLowerCase().replaceAll('.', '-');
     return anthropic.floors.find(row => row.pattern.test(id))?.tokens ?? null;
   }
-  if (/^(?:models\/)?gemini-2\.5\b/i.test(model)) return gemini.floors.legacy;
-  return gemini4(model) || /^(?:models\/)?gemini-3\b/i.test(model) ? gemini.floors.current : null;
+  if (/^(?:models\/)?gemini-2\.5-(?:flash|pro)$/i.test(model)) return gemini.floors.legacy;
+  return gemini4(model) || /^(?:models\/)?gemini-3\.(?:[86](?:-flash)?|1(?:-pro-preview)?)$/i.test(model)
+    ? gemini.floors.current
+    : null;
 }

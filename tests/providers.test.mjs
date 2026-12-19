@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { diffRequests, estimateTokens } from 'kvbreak';
+import { classifyBreak, diffRequests, estimateTokens, PROVIDER_SPECS } from 'kvbreak';
 import { fixture, ids } from './helpers.mjs';
 
 test('model families select independent minimums and avoid unknown Gemini/Claude guesses', () => {
@@ -18,7 +18,17 @@ test('model families select independent minimums and avoid unknown Gemini/Claude
     ['gemini-2.5-flash', 2048],
     ['models/gemini-2.5-pro', 2048],
     ['gemini-3.1-pro-preview', 4096],
+    ['gemini-3.6-flash', 4096],
+    ['gemini-3.8-flash', 4096],
     ['gemini-4-carbon', 4096],
+    ['gemini-4-argon', 4096],
+    ['models/gemini-4-hydrogen', 4096],
+    ['gemini-4-neon', 4096],
+    ['gemini-helium', null],
+    ['gemini-4-unknown', null],
+    ['gemini-3.9-flash', null],
+    ['gemini-3.8-unknown', null],
+    ['gemini-2.5-flash-lite', null],
     ['gemini-unknown', null],
   ]) {
     const req = model.includes('gemini') ? { model, contents: [] } : { model, messages: [] };
@@ -85,10 +95,25 @@ test('tool choice and thinking changes invalidate only the message tier', () => 
   for (const key of ['tool_choice', 'thinking']) {
     const r = diffRequests(req, { ...req, [key]: { type: 'auto' } });
     assert.equal(r.findings[0].id, 'KV-PARAM-INVALIDATE');
+    assert.equal(r.findings[0].severity, 'break');
     assert.equal(r.findings[0].path, '$.' + key);
     assert.deepEqual(r.findings[0].invalidated, ['messages']);
     assert.ok(r.estimated.sharedTokens >= 1200);
     assert.equal(r.prefix.byteOffset, null);
+  }
+});
+
+test('OpenAI tool_choice is advisory and does not invalidate history', () => {
+  for (const req of [{ input: 'a'.repeat(6000) }, { messages: [{ content: 'a'.repeat(6000) }] }]) {
+    const next = { ...req, tool_choice: 'none' };
+    const result = diffRequests(req, next);
+    const [hit] = result.findings;
+    assert.equal(hit.id, 'KV-PARAM-INVALIDATE');
+    assert.equal(hit.sourceUrl, PROVIDER_SPECS.openai.sourceUrl);
+    assert.equal(hit.severity, 'warn');
+    assert.deepEqual(hit.invalidated, []);
+    assert.equal(classifyBreak(req, next), null);
+    assert.equal(result.estimated.lostReadTokens, 0);
   }
 });
 
@@ -97,11 +122,61 @@ test('retention, explicit reference and routing changes are independently visibl
     ['prompt_cache_key', { input: 'x' }],
     ['prompt_cache_retention', { messages: [] }],
     ['cachedContent', { contents: [] }],
-    ['previous_interaction_id', { input: 'x', model: 'gemini-4-neon' }],
+    ['conversation', { input: 'x' }],
   ]) {
     const [hit] = diffRequests({ ...req, [key]: 'old' }, { ...req, [key]: 'new' }).findings;
     assert.equal(hit.id, 'KV-CACHE-KEY-DRIFT');
     assert.equal(hit.path, '$.' + key);
+  }
+});
+
+test('conversation strings and objects compare by ID, with no loss estimate on rotation', () => {
+  const req = { input: 'a', conversation: 'conv_1', model: 'gpt-4.1' };
+  const next = { ...req, input: 'b', conversation: { id: 'conv_1' } };
+  const stable = diffRequests(req, next);
+  assert.deepEqual(stable.findings, []);
+  assert.equal(stable.estimated.lostReadTokens, null);
+  assert.equal(stable.estimated.lostReadUsd, null);
+  const changed = diffRequests(next, { ...req, conversation: 'conv_2' });
+  assert.deepEqual(ids(changed), ['KV-CACHE-KEY-DRIFT']);
+  assert.equal(changed.estimated.lostReadTokens, null);
+  assert.equal(changed.estimated.lostReadUsd, null);
+  const routing = diffRequests(req, { ...next, prompt_cache_key: 'other' });
+  assert.deepEqual(ids(routing), ['KV-CACHE-KEY-DRIFT']);
+  assert.equal(routing.estimated.lostReadTokens, null);
+});
+
+test('dropping a server reference warns and restores stateless comparisons', () => {
+  for (const [key, req] of [
+    ['previous_response_id', { input: 'a' }],
+    ['conversation', { input: 'a' }],
+    ['previous_interaction_id', { model: 'gemini-4-neon', input: 'a' }],
+    ['cachedContent', { model: 'gemini-2.5-pro', contents: [{ parts: [{ text: 'a' }] }] }],
+  ]) {
+    const [hit] = diffRequests({ ...req, [key]: 'original' }, req).findings;
+    assert.equal(hit.id, 'KV-CACHE-KEY-DRIFT');
+    assert.equal(hit.path, '$.' + key);
+  }
+  for (const id of [null, '', '   ']) {
+    const a = { input: 'a', previous_response_id: 'resp_1' };
+    const b = { input: 'b', previous_response_id: id };
+    assert.equal(classifyBreak(a, b), 'KV-PREFIX-INSERTION');
+    assert.ok(ids(diffRequests(a, b)).includes('KV-CACHE-KEY-DRIFT'));
+  }
+});
+
+test('server-held turns still detect and price visible tool and instruction breaks', () => {
+  const req = { model: 'gpt-4.1', instructions: 'a'.repeat(6000), input: 'one'.repeat(3000) };
+  const followup = { ...req, previous_response_id: 'resp_1', input: 'two'.repeat(3000) };
+  for (const [id, edit] of [
+    ['KV-SYSTEM-EDIT', { instructions: 'b'.repeat(6000) }],
+    ['KV-TOOL-MUTATION', { tools: [{ type: 'function', name: 'count' }] }],
+  ]) {
+    const r = diffRequests(req, { ...followup, ...edit });
+    assert.equal(classifyBreak(req, { ...followup, ...edit }), id);
+    assert.ok(!ids(r).includes('KV-PREFIX-INSERTION'));
+    assert.equal(r.estimated.lostReadTokens, 1408);
+    assert.equal(r.estimated.lostReadUsd, 0.002112);
   }
 });
 

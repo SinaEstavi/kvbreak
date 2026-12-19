@@ -83,6 +83,8 @@ The first request starts a baseline. A provider change, malformed line or oversi
 
 Use an explicit provider for ambiguous requests. Bare `messages` and `input` default to OpenAI. Include the model to enable family floors and pricing.
 
+With `previous_response_id`, `conversation`, `previous_interaction_id` or `cachedContent`, the server holds the prefix. kvbreak skips the turn’s history delta and leaves read loss `null` unless client-sent tools or instructions break.
+
 Offsets are zero-based UTF-8 bytes in compact JSON for the three tier values joined by LF. Missing tools and history become empty arrays. Missing instructions become null, or an empty array for Chat. The projection ignores wire whitespace and top-level key order. JavaScript parsing normalises numeric keys, duplicate keys and number spellings. A setting-only change can have a null byte offset and identical hashes.
 
 The first divergence in each changed tier gets a rule. A normal history append preserves the previous prefix. The [facts sheet](docs/public-facts-sheet.md) lists provider limits, coverage and sources. See [all rule fixtures](fixtures/rules.json) or run `kvbreak explain <RULE-ID>` for a remedy.
@@ -133,4 +135,4 @@ The low-level `kvbreak/canonical` module exports `canonicalizeRequest`, `stableS
 npm run typecheck && npm test && npm run check-data && npm run demo
 ```
 
-The bundled data check validates primary-source hosts and UTC age locally. It never contacts a provider. Refresh the dated rows after reviewing the linked sources.
+The v0.1.0 suite has 66 tests, including three-turn conversations with server-held prefixes. The bundled data check validates primary-source hosts and UTC age locally. It runs weekly, on manual dispatch and before publishing. Refresh the dated rows after reviewing the linked sources.

@@ -1,0 +1,3 @@
+{"model":"gemini-4-neon","system_instruction":"Keep it brief.","input":"Name a coastal city."}
+{"model":"gemini-4-neon","system_instruction":"Keep it brief.","previous_interaction_id":"int_1","input":"What is the climate like?"}
+{"model":"gemini-4-neon","system_instruction":"Keep it brief.","previous_interaction_id":"int_2","input":"Suggest a walking route."}

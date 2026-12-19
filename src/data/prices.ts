@@ -108,8 +108,8 @@ export function validatePrices(rows: unknown): asserts rows is Price[] {
   }
 }
 
-export function checkData(days = 60, now = new Date()): boolean {
-  validatePrices(PRICE_TABLE);
+export function checkData(days = 60, now = new Date(), prices = PRICE_TABLE): boolean {
+  validatePrices(prices);
   const today = Date.parse(now.toISOString().slice(0, 10));
   const fresh = (provider: Provider, date: string, source: string) => {
     const age = (today - Date.parse(date)) / 86_400_000;
@@ -124,7 +124,7 @@ export function checkData(days = 60, now = new Date()): boolean {
     );
   };
   return (
-    PRICE_TABLE.every(row => fresh(row.provider, row.asOf, row.sourceUrl)) &&
+    prices.every(row => fresh(row.provider, row.asOf, row.sourceUrl)) &&
     Object.entries(PROVIDER_SPECS).every(([key, row]) =>
       fresh(key as Provider, row.asOf, row.sourceUrl),
     ) &&

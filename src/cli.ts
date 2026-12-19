@@ -1,11 +1,13 @@
 #!/usr/bin/env node
 import { once } from 'node:events';
-import { open } from 'node:fs/promises';
+import { constants } from 'node:fs';
+import { open, stat } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
 import type { Selection } from './canonical.js';
 import { checkData, validatePrices } from './data/prices.js';
 import { MAX_BYTES, parseJson } from './json.js';
 import { formatReport, help, helpText } from './output.js';
+import { severityFor } from './rules.js';
 import {
   diffRequests,
   scanJsonl,
@@ -13,16 +15,29 @@ import {
   PROVIDER_SPECS,
   SCHEMA_VERSION,
   type Options,
+  type Provider,
   type Report,
   type RuleId,
 } from './index.js';
 
-async function readJson(path: string | URL) {
-  const file = await open(path, 'r');
+async function openRegular(path: string | URL) {
+  if (!(await stat(path)).isFile()) throw Error();
+  // A FIFO substituted between stat and open must not block the process either.
+  const file = await open(path, constants.O_RDONLY | constants.O_NONBLOCK);
   try {
-    const stat = await file.stat();
-    const { size } = stat;
-    if (!stat.isFile() || !size || size > MAX_BYTES) throw Error();
+    const info = await file.stat();
+    if (!info.isFile()) throw Error();
+    return { file, size: info.size };
+  } catch (err) {
+    await file.close();
+    throw err;
+  }
+}
+
+async function readJson(path: string | URL) {
+  const { file, size } = await openRegular(path);
+  try {
+    if (!size || size > MAX_BYTES) throw Error();
     const bytes = Buffer.allocUnsafe(size);
     let offset = 0;
     while (offset < size) {
@@ -86,7 +101,10 @@ async function main(args: string[]): Promise<number> {
     const id = files[0] as RuleId;
     if (files.length !== 1 || keys.length || !Object.hasOwn(RULES, id)) throw Error();
     const rule = RULES[id];
-    console.log([id + '  ' + rule.severity, rule.explain, rule.sourceUrl].join('\n'));
+    const sources = Object.entries(rule.sources).map(([provider, url]) =>
+      [provider, severityFor(id, provider as Provider), url].join('  '),
+    );
+    console.log([id, rule.explain, ...sources].join('\n'));
     return 0;
   }
   if (cmd === 'check-data') {
@@ -134,7 +152,8 @@ async function main(args: string[]): Promise<number> {
   const cap = numberFlag(flags['max-line-bytes'] ?? String(MAX_BYTES), 1, MAX_BYTES);
   let failed = false;
   let first = true;
-  const summary = await scanJsonl(files[0]!, {
+  const { file } = await openRegular(files[0]!);
+  const summary = await scanJsonl(file.createReadStream(), {
     ...options,
     maxLineBytes: cap,
     async onRecord(r) {

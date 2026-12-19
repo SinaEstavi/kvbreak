@@ -1,17 +1,23 @@
-import { PROVIDER_SPECS, type Tier } from './data/provider-specs.js';
-import { stableStringify, type Difference } from './projection.js';
+import { PROVIDER_SPECS, type Provider, type Tier } from './data/provider-specs.js';
+import { stableStringify, type Canonical, type Difference } from './projection.js';
 
 export type Severity = 'break' | 'warn' | 'info';
-const { anthropic, gemini, openai } = PROVIDER_SPECS;
+const anthropic = PROVIDER_SPECS.anthropic.sourceUrl;
+const openai = PROVIDER_SPECS.openai.sourceUrl;
+const gemini = PROVIDER_SPECS.gemini.sourceUrl;
 
-function rule(severity: Severity, explain: string, sourceUrl: string = openai.sourceUrl) {
-  return { severity, explain, sourceUrl };
+function rule(
+  severity: Severity,
+  explain: string,
+  sources: Partial<Record<Provider, string>> = { anthropic, openai, gemini },
+) {
+  return { severity, explain, sources };
 }
 
 export const RULES = {
   'KV-KEY-ORDER': rule(
     'break',
-    'Equivalent objects have different key order. Serialize schemas consistently before sending. Providers may normalise keys.',
+    'Equivalent objects have different key order. Anthropic documents ordering for tool_use keys. Serialize consistently. Other providers may normalise keys.',
   ),
   'KV-VOLATILE-TIMESTAMP': rule(
     'break',
@@ -24,17 +30,14 @@ export const RULES = {
   'KV-TOOL-REORDER': rule(
     'break',
     'The same tools appear in a different order. Use a stable tool list.',
-    anthropic.sourceUrl,
   ),
   'KV-TOOL-MUTATION': rule(
     'break',
     'A tool was added, removed or edited. Reuse one schema per workload.',
-    anthropic.sourceUrl,
   ),
   'KV-SYSTEM-EDIT': rule(
     'break',
     'System instructions changed. Put per-turn details after the stable instructions.',
-    anthropic.sourceUrl,
   ),
   'KV-MEDIA-CHANGE': rule(
     'break',
@@ -50,23 +53,23 @@ export const RULES = {
   ),
   'KV-PARAM-INVALIDATE': rule(
     'break',
-    'A tool choice or thinking setting changed. Keep it stable across turns.',
-    anthropic.sourceUrl,
+    'A tool choice or thinking setting changed. Anthropic invalidates message blocks. An OpenAI tool_choice change is advisory.',
+    { anthropic, openai },
   ),
   'KV-ANTH-MAX-BREAKPOINTS': rule(
     'break',
     'More than four cache controls including automatic caching. Consolidate breakpoints.',
-    anthropic.sourceUrl,
+    { anthropic },
   ),
   'KV-ANTH-TTL-ORDER': rule(
     'break',
     'A one-hour breakpoint follows a five-minute one. Put longer lifetimes first.',
-    anthropic.sourceUrl,
+    { anthropic },
   ),
   'KV-ANTH-LOOKBACK': rule(
     'warn',
     'The gap exceeds 20 blocks. Place a breakpoint at the reusable boundary.',
-    anthropic.sourceUrl,
+    { anthropic },
   ),
   'KV-MIN-PREFIX-FLOOR': rule(
     'warn',
@@ -75,11 +78,12 @@ export const RULES = {
   'KV-CACHE-KEY-DRIFT': rule(
     'warn',
     'Routing key, retention or cache reference changed. Verify session continuity and intended rotation.',
+    { openai, gemini },
   ),
   'KV-GEM-TAIL-REPROCESS': rule(
     'warn',
     'Gemini 4 may reprocess the previous 2,050 tokens at standard input rates. Include output, thinking and tool results when checking the turn size.',
-    gemini.sourceUrl,
+    { gemini },
   ),
   'KV-OBSERVED-DROP': rule(
     'warn',
@@ -91,17 +95,26 @@ export type RuleId = keyof typeof RULES;
 export interface Finding {
   id: RuleId;
   severity: Severity;
+  sourceUrl: string;
   basis: 'estimated' | 'observed';
   tier: Tier;
   path: string;
   invalidated: readonly Tier[];
 }
 
-export function finding(id: RuleId, tiers: readonly Tier[], index: number, path: string): Finding {
-  const severity = RULES[id].severity;
+export function severityFor(id: RuleId, provider: Provider): Severity {
+  return id === 'KV-PARAM-INVALIDATE' && provider === 'openai' ? 'warn' : RULES[id].severity;
+}
+
+export function finding(id: RuleId, req: Canonical, index: number, path: string): Finding {
+  const { provider, tiers } = req;
+  const severity = severityFor(id, provider);
+  const sourceUrl = RULES[id].sources[provider];
+  if (!sourceUrl) throw Error('Missing provider source');
   return {
     id,
     severity,
+    sourceUrl,
     basis: id === 'KV-OBSERVED-DROP' ? 'observed' : 'estimated',
     tier: tiers[index]!,
     path,

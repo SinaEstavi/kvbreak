@@ -6,7 +6,7 @@ import type { Canonical } from './canonical.js';
 
 // Count provider blocks, never nested schema properties named "cache_control".
 export function breakpoints(req: Canonical, floor: number | null, total: number) {
-  const { tiers, raw } = req;
+  const { raw } = req;
   const { maxBreakpoints, lookback } = PROVIDER_SPECS.anthropic;
   const findings: Finding[] = [];
   const seen = new Set<RuleId>();
@@ -22,7 +22,7 @@ export function breakpoints(req: Canonical, floor: number | null, total: number)
     const emit = (id: RuleId) => {
       if (seen.has(id)) return;
       seen.add(id);
-      findings.push(finding(id, tiers, tier, path));
+      findings.push(finding(id, req, tier, path));
     };
     if (++controls > maxBreakpoints) emit('KV-ANTH-MAX-BREAKPOINTS');
     if (control.ttl === '1h' && short) emit('KV-ANTH-TTL-ORDER');

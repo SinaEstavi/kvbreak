@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { diffRequests, RULES, scanJsonl, classifyBreak } from 'kvbreak';
+import { diffRequests, RULES, PROVIDER_SPECS, scanJsonl, classifyBreak } from 'kvbreak';
 import { canonicalizeRequest, detectKeyOrderOnlyDiff, stableStringify } from 'kvbreak/canonical';
 import { fixture, stream, ids } from './helpers.mjs';
 
@@ -20,7 +20,7 @@ for (const [id, pair] of Object.entries(cases)) {
     assert.ok(hit, JSON.stringify(records[1]));
     assert.equal(hit.basis, id === 'KV-OBSERVED-DROP' ? 'observed' : 'estimated');
     assert.equal(hit.severity, RULES[id].severity);
-    assert.match(RULES[id].sourceUrl, /^https:\/\//);
+    assert.equal(hit.sourceUrl, PROVIDER_SPECS[records[1].provider].sourceUrl);
     assert.ok(RULES[id].explain.length > 30);
     assert.ok(hit.path.startsWith('$.'));
   });
@@ -53,6 +53,7 @@ test('canonical tier order and paths per API', () => {
     assert.deepEqual(canonical.tiers, ['tools', second, third]);
     const [hit] = diffRequests(r, { ...r, tools: [] }, { provider }).findings;
     assert.equal(hit.id, 'KV-TOOL-MUTATION');
+    assert.equal(hit.sourceUrl, PROVIDER_SPECS[provider].sourceUrl);
     assert.deepEqual(hit.invalidated, canonical.tiers);
     assert.equal(hit.path, '$.tools[0]');
   }
