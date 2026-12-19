@@ -1,0 +1,67 @@
+{
+  "name": "kvbreak",
+  "version": "0.1.0",
+  "description": "Offline, privacy-first LLM prompt-cache breakpoint and cost-leak diff linter for Anthropic, OpenAI, and Google Gemini.",
+  "type": "module",
+  "license": "MIT",
+  "author": "Sina Estavi",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/SinaEstavi/kvbreak.git"
+  },
+  "homepage": "https://github.com/SinaEstavi/kvbreak#readme",
+  "bugs": {
+    "url": "https://github.com/SinaEstavi/kvbreak/issues"
+  },
+  "keywords": [
+    "prompt-caching",
+    "llm",
+    "anthropic",
+    "openai",
+    "gemini",
+    "finops",
+    "linter",
+    "kv-cache",
+    "cli"
+  ],
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "bin": {
+    "kvbreak": "./dist/cli.js"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./canonical": {
+      "types": "./dist/canonical.d.ts",
+      "import": "./dist/canonical.js"
+    }
+  },
+  "files": [
+    "dist",
+    "fixtures",
+    "docs",
+    "LICENSE",
+    "README.md",
+    "SKILL.md",
+    "agents.json",
+    "CHANGELOG.md"
+  ],
+  "scripts": {
+    "build": "tsc && node --input-type=module -e \"import { chmodSync } from 'node:fs'; chmodSync('dist/cli.js', 0o755);\"",
+    "typecheck": "tsc --noEmit",
+    "test": "npm run build && node --test tests/*.test.mjs",
+    "check-data": "npm run build && node dist/cli.js check-data --max-age-days 60",
+    "demo": "npm run build && node dist/cli.js demo",
+    "prepublishOnly": "npm run typecheck && npm test"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^7.0.2"
+  }
+}
