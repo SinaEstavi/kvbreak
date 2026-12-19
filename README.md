@@ -136,3 +136,15 @@ npm run typecheck && npm test && npm run check-data && npm run demo
 ```
 
 The v0.1.0 suite has 66 tests, including three-turn conversations with server-held prefixes. The bundled data check validates primary-source hosts and UTC age locally. It runs weekly, on manual dispatch and before publishing. Refresh the dated rows after reviewing the linked sources.
+
+---
+
+## Companion Lab, Browser Tool & Podcast
+
+![kvbreak architecture blueprint](docs/architecture-blueprint.webp)
+
+- **7-Asset Engineering Hub (deck, video, quiz, flashcards & study guide):** [sinaestavi.com/lab/kvbreak/](https://sinaestavi.com/lab/kvbreak/)
+- **Zero-Backend Browser Tool (offline prompt-cache diff, `connect-src 'none'`):** [sinaestavi.com/lab/tools/cache-diff/](https://sinaestavi.com/lab/tools/cache-diff/)
+- **Podcast Deep Dive:** [English Episode #6](https://sinaestavi.com/podcast/cross-provider-prompt-cache-diagnostics/) · [Persian Episode #5](https://sinaestavi.com/fa/podcast/cross-provider-prompt-cache-diagnostics/)
+
+*by Sina Estavi · [sinaestavi.com](https://sinaestavi.com/)*
